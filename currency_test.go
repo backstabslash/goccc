@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -270,5 +272,29 @@ func TestResolveCurrencyRateCached(t *testing.T) {
 	}
 	if rate != 18.5 {
 		t.Errorf("rate = %f, want 18.5", rate)
+	}
+}
+
+func TestFetchExchangeRateFallback(t *testing.T) {
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer down.Close()
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"result":"success","base_code":"USD","rates":{"USD":1,"EUR":0.92}}`))
+	}))
+	defer up.Close()
+
+	orig := exchangeRateURLs
+	defer func() { exchangeRateURLs = orig }()
+
+	exchangeRateURLs = []string{down.URL, up.URL}
+	rate, err := fetchExchangeRate("EUR")
+	if err != nil || rate != 0.92 {
+		t.Fatalf("fetchExchangeRate(EUR) = %v, %v; want 0.92, nil", rate, err)
+	}
+
+	if _, err := fetchExchangeRate("VND"); err == nil {
+		t.Fatal("fetchExchangeRate(VND) = nil error; want error when no source has the currency")
 	}
 }

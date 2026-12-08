@@ -135,8 +135,27 @@ type erAPIResponse struct {
 
 var httpClient = &http.Client{Timeout: 2 * time.Second}
 
+// exchangeRateURLs are tried in order; both return the same
+// {"result":...,"rates":{...}} shape with USD as the base.
+var exchangeRateURLs = []string{
+	"https://open.er-api.com/v6/latest/USD",
+	"https://allratestoday.com/api/open/latest/USD", // fallback, ECB currencies only
+}
+
 func fetchExchangeRate(currency string) (float64, error) {
-	resp, err := httpClient.Get("https://open.er-api.com/v6/latest/USD")
+	var lastErr error
+	for _, url := range exchangeRateURLs {
+		rate, err := fetchExchangeRateFrom(url, currency)
+		if err == nil {
+			return rate, nil
+		}
+		lastErr = err
+	}
+	return 0, lastErr
+}
+
+func fetchExchangeRateFrom(url, currency string) (float64, error) {
+	resp, err := httpClient.Get(url)
 	if err != nil {
 		return 0, fmt.Errorf("fetching exchange rate: %w", err)
 	}
@@ -152,7 +171,7 @@ func fetchExchangeRate(currency string) (float64, error) {
 	}
 
 	rate, ok := apiResp.Rates[currency]
-	if !ok {
+	if !ok || rate <= 0 {
 		return 0, fmt.Errorf("currency %q not found in exchange rate data", currency)
 	}
 	return rate, nil
