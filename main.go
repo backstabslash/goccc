@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"flag"
 	"fmt"
 	"net/http"
@@ -11,6 +12,9 @@ import (
 )
 
 var version string
+
+//go:embed docs/statusline.md
+var statuslineGuide string
 
 func resolveVersion() string {
 	info, ok := debug.ReadBuildInfo()
@@ -54,6 +58,7 @@ func main() {
 	jsonOutput := flag.Bool("json", false, "Output as JSON")
 	noColor := flag.Bool("no-color", false, "Disable colored output")
 	showVersion := flag.Bool("version", false, "Show version")
+	guide := flag.Bool("guide", false, "Print the statusline guide: setup, themes and every option")
 	statusline := flag.Bool("statusline", false, "Statusline mode: read session JSON from stdin, output formatted cost line")
 	sessionEnd := flag.Bool("session-end", false, "Session end hook mode: read SessionEnd JSON from stdin, print cost summary")
 	petState := flag.String("pet-state", "", "Hook mode: record the statusline pet state (working, done, idle) for the session on stdin")
@@ -81,16 +86,16 @@ func main() {
 		fmt.Fprintf(os.Stderr, "  goccc -monthly                 Monthly cost summary\n")
 		fmt.Fprintf(os.Stderr, "  goccc -project webapp -daily   Filter by project with daily breakdown\n")
 		fmt.Fprintf(os.Stderr, "  goccc -json | jq '.summary'    JSON output for scripting\n")
-		fmt.Fprintf(os.Stderr, "  goccc -tools -days 30           Tool & skill usage analytics\n\n")
+		fmt.Fprintf(os.Stderr, "  goccc -tools -days 30           Tool & skill usage analytics\n")
+		fmt.Fprintf(os.Stderr, "  goccc -guide                   How to set up and style the statusline (for you or your agent)\n\n")
 		fmt.Fprintf(os.Stderr, "Flags:\n")
 		flag.PrintDefaults()
 	}
 
 	flag.Parse()
 
-	if *showVersion {
-		fmt.Printf("goccc %s\n", version)
-		os.Exit(0)
+	if printInfo(*showVersion, *guide) {
+		return
 	}
 
 	if runBackgroundMode(*petState, *refreshPricing) {
@@ -161,6 +166,19 @@ func main() {
 	}
 
 	printUpdateNotice(<-updateCh)
+}
+
+// printInfo prints the version or the statusline guide and reports whether it did.
+func printInfo(showVersion, guide bool) bool {
+	switch {
+	case showVersion:
+		fmt.Printf("goccc %s\n", version)
+	case guide:
+		fmt.Print(statuslineGuide)
+	default:
+		return false
+	}
+	return true
 }
 
 // runClaudeCodeMode runs the statusline or session-end integration and reports whether one ran.

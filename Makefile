@@ -1,4 +1,4 @@
-.PHONY: build install test vet fmt lint cyclo check ci
+.PHONY: build install test vet fmt lint cyclo check ci demo
 
 build:
 	go build -o goccc .
@@ -26,3 +26,7 @@ cyclo:
 check: vet fmt test lint cyclo
 
 ci: check install
+
+# Rewrites demo/demo-{light,dark}.gif. Needs Node, ffmpeg and the Symbols Nerd Font.
+demo:
+	cd demo && npm ci && npx playwright install chromium-headless-shell && npm run demo

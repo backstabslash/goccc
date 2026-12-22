@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -561,5 +562,47 @@ func TestRenderEffort(t *testing.T) {
 	ctx := &StatuslineContext{Input: &StatuslineInput{}}
 	if got := renderEffort(ctx); got != "" {
 		t.Errorf("no transcript: got %q", got)
+	}
+}
+
+func TestStatuslineGuide_ConfigsAreValid(t *testing.T) {
+	blocks := regexp.MustCompile("(?s)```json\r?\n(.*?)```").FindAllStringSubmatch(statuslineGuide, -1)
+	themes := 0
+	for _, block := range blocks {
+		if !strings.Contains(block[1], `"statusline":`) {
+			continue
+		}
+		var cfg struct {
+			Statusline StatuslineConfig `json:"statusline"`
+		}
+		dec := json.NewDecoder(strings.NewReader(block[1]))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&cfg); err != nil {
+			t.Fatalf("guide config: %v\n%s", err, block[1])
+		}
+		for _, name := range cfg.Statusline.Segments {
+			if _, ok := segmentRegistry[name]; !ok && name != "|" {
+				t.Errorf("guide uses unknown segment %q", name)
+			}
+		}
+		if cfg.Statusline.Style != stylePowerline {
+			continue
+		}
+		themes++
+		colors := append([]string{cfg.Statusline.Powerline.FG, cfg.Statusline.Powerline.WarnColor, cfg.Statusline.Powerline.AlertColor}, cfg.Statusline.Powerline.Palette...)
+		for _, color := range colors {
+			if validHexOr(color, "") == "" {
+				t.Errorf("guide uses invalid color %q", color)
+			}
+		}
+	}
+	assertInt(t, "themes", themes, 4)
+}
+
+func TestStatuslineGuide_ListsEverySegment(t *testing.T) {
+	for name := range segmentRegistry {
+		if !strings.Contains(statuslineGuide, "| `"+name+"` |") {
+			t.Errorf("segment %q is missing from the guide", name)
+		}
 	}
 }

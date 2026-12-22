@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: "Commit Mono";
+    font-weight: 400;
+    src: url("node_modules/@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2");
+  }
+  @font-face {
+    font-family: "Commit Mono";
+    font-weight: 700;
+    src: url("node_modules/@fontsource/commit-mono/files/commit-mono-latin-700-normal.woff2");
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    width: 1200px; height: 750px; overflow: hidden; background: var(--bg); color: var(--fg);
+    font: 400 23px/32px "Commit Mono", "Symbols Nerd Font Mono", "Noto Sans Mono", monospace;
+    font-variant-ligatures: none;
+  }
+  header {
+    height: 54px; padding: 0 28px; display: flex; align-items: center; gap: 12px;
+    background: var(--bar); border-bottom: 1px solid var(--rule); font-size: 19px; color: var(--faint);
+  }
+  header i { width: 13px; height: 13px; border-radius: 50%; background: var(--dot); }
+  #title { margin-left: 10px; flex: 1; }
+  #scenes { display: flex; gap: 22px; }
+  #scenes .on { color: var(--accent); font-weight: 700; }
+  main { position: absolute; inset: 54px 0 0; padding: 20px 48px; overflow: hidden; }
+  #screen { height: 640px; overflow: hidden; display: flex; flex-direction: column; }
+  #screen.bottom { justify-content: flex-end; }
+  .row { height: 32px; flex: none; white-space: pre; display: flex; }
+  .row > span { height: 32px; flex: none; }
+  .wide { display: inline-block; width: 2ch; text-align: center; font-size: 21px; overflow: visible; }
+  .icon { position: relative; z-index: 1; width: 1ch; font-family: "Symbols Nerd Font Mono"; }
+  .arrow { width: 17px; margin-left: -1px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .rule { width: 100%; height: 32px; flex: none; display: flex; align-items: center; }
+  .rule::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
+  .cursor { background: var(--fg); width: 1ch; height: 27px !important; margin-top: 2px; }
+</style>
+<header><i></i><i></i><i></i><span id="title"></span><div id="scenes"></div></header>
+<main><div id="screen"></div></main>
+<script>
+  const PALETTE = { 31: "var(--red)", 33: "var(--yellow)", 36: "var(--accent)", 32: "var(--green)", 90: "var(--faint)" };
+  const SPLIT = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F|\uE0B0|[\uE000-\uF8FF\u{F0000}-\u{FFFFD}])/u;
+
+  function span(text, css, cls) {
+    const el = document.createElement("span");
+    el.textContent = text;
+    el.style.cssText = css;
+    if (cls) el.className = cls;
+    return el;
+  }
+
+  // Only the escapes goccc emits: bold, faint, basic colors and truecolor.
+  function ansi(text) {
+    const row = document.createElement("div");
+    row.className = "row";
+    if (text === "---") {
+      row.className = "rule";
+      return row;
+    }
+    if (/^[─═\s]+$/.test(text.replace(/\x1b\[[0-9;]*m/g, ""))) row.style.color = "var(--rule)";
+    let s = {};
+    for (const part of text.split(/(\x1b\[[0-9;]*m)/)) {
+      const sgr = /^\x1b\[([0-9;]*)m$/.exec(part);
+      if (sgr) {
+        const n = sgr[1].split(";").map(Number);
+        for (let i = 0; i < n.length; i++) {
+          if (n[i] === 0) s = {};
+          else if (n[i] === 1) s.bold = true;
+          else if (n[i] === 2) s.dim = true;
+          else if (n[i] === 39) delete s.fg;
+          else if (n[i] === 49) delete s.bg;
+          else if (n[i] === 38 || n[i] === 48) {
+            s[n[i] === 38 ? "fg" : "bg"] = `rgb(${n.slice(i + 2, i + 5)})`;
+            i += 4;
+          } else if (PALETTE[n[i]]) s.fg = PALETTE[n[i]];
+        }
+        continue;
+      }
+      for (const piece of part.split(SPLIT)) {
+        if (!piece) continue;
+        if (piece === "\uE0B0") {
+          const back = span("", s.bg ? `background:${s.bg}` : "");
+          back.append(span("", `display:block;height:32px;background:${s.fg}`, "arrow"));
+          row.append(back);
+          continue;
+        }
+        const css = [s.fg && `color:${s.fg}`, s.bg && `background:${s.bg}`, s.bold && "font-weight:700", s.dim && "color:var(--faint)"];
+        const cls = /[\uE000-\uF8FF\u{F0000}-\u{FFFFD}]/u.test(piece) ? "icon" : SPLIT.test(piece) ? "wide" : "";
+        row.append(span(piece, css.filter(Boolean).join(";"), cls));
+      }
+    }
+    return row;
+  }
+
+  function draw({ title, scenes, scene, rows, bottom, cursor, scroll = 0 }) {
+    document.querySelector("#title").textContent = title;
+    document.querySelector("#scenes").replaceChildren(...scenes.map((text, i) => span(text, "", i === scene ? "on" : "")));
+    const screen = document.querySelector("#screen");
+    screen.className = bottom ? "bottom" : "";
+    const els = rows.map(ansi);
+    if (cursor !== undefined) els.at(cursor).append(span("", "", "cursor"));
+    screen.replaceChildren(...els);
+    screen.scrollTop = scroll;
+  }
+</script>
