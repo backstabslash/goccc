@@ -37,7 +37,7 @@ const fixturePricingJSON = `{
 // All expected values are hand-calculated from the fixture JSONL files.
 func TestFixture_RealisticConversation(t *testing.T) {
 	applyTestPricing(t, fixturePricingJSON)
-	data, err := parseLogs("testdata", 0, "")
+	data, err := parseLogs([]string{"testdata"}, 0, "")
 	if err != nil {
 		t.Fatalf("parseLogs: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestFixture_RealisticConversation(t *testing.T) {
 }
 
 func TestFixture_SyntheticEntriesSkipped(t *testing.T) {
-	data, err := parseLogs("testdata", 0, "")
+	data, err := parseLogs([]string{"testdata"}, 0, "")
 	if err != nil {
 		t.Fatalf("parseLogs: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestFixture_SyntheticEntriesSkipped(t *testing.T) {
 }
 
 func TestFixture_ProjectFilter(t *testing.T) {
-	data, err := parseLogs("testdata", 0, "alice")
+	data, err := parseLogs([]string{"testdata"}, 0, "alice")
 	if err != nil {
 		t.Fatalf("parseLogs: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestFixture_ProjectFilter(t *testing.T) {
 		t.Errorf("filter 'alice': TotalRecords = %d, want 7", data.TotalRecords)
 	}
 
-	data, err = parseLogs("testdata", 0, "nonexistent")
+	data, err = parseLogs([]string{"testdata"}, 0, "nonexistent")
 	if err != nil {
 		t.Fatalf("parseLogs: %v", err)
 	}

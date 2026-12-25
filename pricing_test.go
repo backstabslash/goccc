@@ -474,7 +474,7 @@ func TestScheduleEndToEndByTimestamp(t *testing.T) {
 		makeRecord("req_aug", "claude-sched-1", "2026-08-15T00:00:00Z", 1_000_000, 1_000_000, 0, 0, 0),
 		makeRecord("req_sep", "claude-sched-1", "2026-09-15T00:00:00Z", 1_000_000, 1_000_000, 0, 0, 0),
 	})
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,14 +58,14 @@ goccc -json | jq '.summary'   # JSON for scripts
 | `-tools` | — | `false` | Show tool and skill usage analytics |
 | `-json` | — | `false` | Output as JSON |
 | `-no-color` | — | `false` | Disable colored output (also respects `NO_COLOR` env) |
-| `-base-dir` | — | `~/.claude` | Base directory for Claude Code data |
+| `-base-dir` | — | `~/.claude` | Base directory for Claude Code data (replaces `base_dirs` from the [config](#configuration)) |
 | `-utc` | — | `false` | Bucket days by UTC instead of local time (matches Anthropic API reporting) |
 | `-session-end` | — | `false` | Session exit hook mode (reads SessionEnd JSON from stdin) |
 | `-statusline` | — | `false` | Statusline mode for Claude Code (reads session JSON from stdin) |
 | `-pet-state` | — | — | Hook mode: record the [pet](docs/statusline.md#pet) state (`working`, `done`, `idle`) for the session on stdin |
 | `-currency-symbol` | — | — | Override currency symbol (requires `-currency-rate`) |
 | `-currency-rate` | — | `0` | Override exchange rate from USD (requires `-currency-symbol`) |
-| `-guide` | — | — | Print the [statusline guide](docs/statusline.md) and exit (next release) |
+| `-guide` | — | — | Print the [statusline guide](docs/statusline.md) and exit |
 | `-version` | `-V` | — | Print version and exit |
 
 </details>
@@ -180,9 +180,20 @@ Optional, in `~/.goccc.json`:
 | `currency` | [ISO 4217](https://en.wikipedia.org/wiki/ISO_4217) currency code (e.g. `EUR`, `GBP`, `JPY`). Rate auto-fetched and cached 24h |
 | `warn_threshold` | Yellow color-coding threshold (default: `$25`, auto-scales with currency; custom values used as-is) |
 | `alert_threshold` | Red color-coding threshold (default: `$50`, auto-scales with currency; custom values used as-is) |
+| `base_dirs` | Claude Code directories to add up (default: `["~/.claude"]`) |
 | `statusline` | Segments, colors and pet, see the [statusline guide](docs/statusline.md) |
 
 Set `"currency": "EUR"` to see local prices. If the exchange rate can't be fetched, goccc uses the last one it saved. For a one-off, pass `-currency-symbol "€" -currency-rate 0.92`. JSON output is always in USD.
+
+If you use several accounts through `CLAUDE_CONFIG_DIR`, list every directory to get one total, including today's cost in the statusline:
+
+```json
+{
+  "base_dirs": ["~/.claude", "~/.claude-2"]
+}
+```
+
+For one account, pass `-base-dir ~/.claude-2`.
 
 ## Keep Your History
 

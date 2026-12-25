@@ -135,7 +135,7 @@ func TestDeduplicate_StreamingUpdates(t *testing.T) {
 		makeRecord("req_001", "claude-opus-4-6", ts(0, 10), 100, 50, 500, 200, 0),
 	}
 	base := setupProject(t, "test-project", lines)
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestDeduplicate_StreamingUpdates(t *testing.T) {
 func TestIterationsRaiseTopLevelUsage(t *testing.T) {
 	line := fmt.Sprintf(`{"type":"assistant","requestId":"req_it","timestamp":%q,"message":{"model":"claude-opus-4-6","role":"assistant","usage":{"input_tokens":5,"output_tokens":50,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"iterations":[{"type":"message","input_tokens":10,"output_tokens":100,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},{"type":"message","input_tokens":5,"output_tokens":50,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}]}}}`, ts(0, 10))
 	base := setupProject(t, "test-project", []string{line})
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestDeduplicate_DifferentRequests(t *testing.T) {
 		makeRecord("req_002", "claude-opus-4-6", ts(0, 11), 200, 100, 0, 0, 0),
 	}
 	base := setupProject(t, "test-project", lines)
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestDeduplicate_SameRequestAcrossProjects(t *testing.T) {
 	addProject(t, base, "project-b", []string{
 		makeRecord("req_001", "claude-opus-4-6", ts(0, 10), 100, 50, 0, 0, 0),
 	})
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestModelAggregation_MultipleModels(t *testing.T) {
 		makeRecord("req_002", "claude-sonnet-4-6", ts(0, 11), 80, 30, 0, 0, 0),
 	}
 	base := setupProject(t, "test-project", lines)
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestProjectFilter_MatchesSubstring(t *testing.T) {
 		makeRecord("req_002", "claude-opus-4-6", ts(0, 10), 100, 50, 0, 0, 0),
 	})
 
-	data, err := parseLogs(base, 0, "cool")
+	data, err := parseLogs([]string{base}, 0, "cool")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestProjectFilter_CaseInsensitive(t *testing.T) {
 	base := setupProject(t, "MyProject", []string{
 		makeRecord("req_001", "claude-opus-4-6", ts(0, 10), 100, 50, 0, 0, 0),
 	})
-	data, err := parseLogs(base, 0, "myproject")
+	data, err := parseLogs([]string{base}, 0, "myproject")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestProjectFilter_NoMatch(t *testing.T) {
 	base := setupProject(t, "test-project", []string{
 		makeRecord("req_001", "claude-opus-4-6", ts(0, 10), 100, 50, 0, 0, 0),
 	})
-	data, err := parseLogs(base, 0, "nonexistent")
+	data, err := parseLogs([]string{base}, 0, "nonexistent")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestDaysFilter_ExcludesOldRecords(t *testing.T) {
 	}
 	base := setupProject(t, "test-project", lines)
 
-	data, err := parseLogs(base, 2, "")
+	data, err := parseLogs([]string{base}, 2, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +304,7 @@ func TestDaysFilter_OneDayMeansToday(t *testing.T) {
 	}
 	base := setupProject(t, "test-project", lines)
 
-	data, err := parseLogs(base, 1, "")
+	data, err := parseLogs([]string{base}, 1, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +326,7 @@ func TestDaysFilter_BoundaryExactCutoff(t *testing.T) {
 	base := setupProject(t, "test-project", lines)
 
 	// days=3: today, yesterday, 2 days ago
-	data, err := parseLogs(base, 3, "")
+	data, err := parseLogs([]string{base}, 3, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +363,7 @@ func TestDaysFilter_ZeroMeansAllTime(t *testing.T) {
 	}
 	base := setupProject(t, "test-project", lines)
 
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func TestDaysFilter_ExcludesEmptyTimestamp(t *testing.T) {
 	base := setupProject(t, "test-project", lines)
 
 	// With days filter, empty-timestamp records should be excluded
-	data, err := parseLogs(base, 1, "")
+	data, err := parseLogs([]string{base}, 1, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestDaysFilter_ExcludesEmptyTimestamp(t *testing.T) {
 	}
 
 	// Without days filter, empty-timestamp records should be included
-	data, err = parseLogs(base, 0, "")
+	data, err = parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +409,7 @@ func TestDaysFilter_CountsCalendarDays(t *testing.T) {
 	}
 	base := setupProject(t, "test-project", lines)
 
-	data, err := parseLogs(base, 7, "")
+	data, err := parseLogs([]string{base}, 7, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +432,7 @@ func TestDailyAggregation(t *testing.T) {
 		makeRecord("req_3", "claude-opus-4-6", ts(1, 10), 300, 150, 0, 0, 0),
 	}
 	base := setupProject(t, "test-project", lines)
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -471,7 +471,7 @@ func TestProjectAggregation(t *testing.T) {
 		makeRecord("req_3", "claude-opus-4-6", ts(0, 10), 200, 100, 0, 0, 0),
 	})
 
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -501,7 +501,7 @@ func TestCacheTokenAggregation(t *testing.T) {
 		makeRecord("req_2", "claude-opus-4-6", ts(0, 11), 100, 50, 300, 0, 150),
 	}
 	base := setupProject(t, "test-project", lines)
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +529,7 @@ func TestCacheTokenFallback_FlatField(t *testing.T) {
 		`,"message":{"model":"claude-opus-4-6","role":"assistant","usage":{"input_tokens":100,"output_tokens":50,"cache_read_input_tokens":0,"cache_creation_input_tokens":500}}}`
 
 	base := setupProject(t, "test-project", []string{line})
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -550,7 +550,7 @@ func TestSkipsNonAssistantRecords(t *testing.T) {
 		makeRecord("req_1", "claude-opus-4-6", ts(0, 10), 100, 50, 0, 0, 0),
 	}
 	base := setupProject(t, "test-project", lines)
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -565,7 +565,7 @@ func TestSkipsMalformedJSON(t *testing.T) {
 		makeRecord("req_1", "claude-opus-4-6", ts(0, 10), 100, 50, 0, 0, 0),
 	}
 	base := setupProject(t, "test-project", lines)
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -579,7 +579,7 @@ func TestSkipsMalformedJSON(t *testing.T) {
 
 func TestEmptyProject(t *testing.T) {
 	base := setupProject(t, "empty-project", []string{})
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -594,7 +594,7 @@ func TestSkipsSyntheticErrorEntries(t *testing.T) {
 		`{"type":"assistant","requestId":"req_err","timestamp":"` + ts(0, 11) + `","message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"Claude AI usage limit reached|1755295200"}],"usage":{"input_tokens":0,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}},"isApiErrorMessage":true}`,
 	}
 	base := setupProject(t, "test-project", lines)
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -608,7 +608,7 @@ func TestSkipsSyntheticErrorEntries(t *testing.T) {
 
 func TestNoProjectsDir(t *testing.T) {
 	base := t.TempDir()
-	_, err := parseLogs(base, 0, "")
+	_, err := parseLogs([]string{base}, 0, "")
 	if err == nil {
 		t.Error("expected error when projects dir doesn't exist")
 	}
@@ -635,7 +635,7 @@ func TestResolveProjectSlug(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := resolveProjectSlug(projectsDir, tt.filter)
+			got := resolveProjectSlug([]string{projectsDir}, tt.filter)
 			if got != tt.expected {
 				t.Errorf("resolveProjectSlug(%q) = %q, want %q", tt.filter, got, tt.expected)
 			}
@@ -655,7 +655,7 @@ func TestBranchAggregation(t *testing.T) {
 		makeRecordWithBranch("req_4", "claude-opus-4-6", ts(0, 13), 150, 75, 0, 0, 0, "main"),
 	})
 
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -690,7 +690,7 @@ func TestBranchAggregation_NoBranch(t *testing.T) {
 	base := setupProject(t, "test-project", []string{
 		makeRecord("req_1", "claude-opus-4-6", ts(0, 10), 100, 50, 0, 0, 0),
 	})
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -714,7 +714,7 @@ func TestFastModeSeparateBucket(t *testing.T) {
 		makeRecordWithSpeed("req_2", "claude-alpha-9", ts(0, 11), 100_000, 50_000, "fast"),
 		makeRecordWithSpeed("req_3", "claude-alpha-9", ts(0, 12), 100_000, 50_000, ""),
 	})
-	data, err := parseLogs(base, 0, "")
+	data, err := parseLogs([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}

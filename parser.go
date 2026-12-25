@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -190,45 +189,28 @@ func newParseResult() *ParseResult {
 	}
 }
 
-func parseLogs(baseDir string, days int, projectFilter string) (*ParseResult, error) {
+func parseLogs(baseDirs []string, days int, projectFilter string) (*ParseResult, error) {
 	cutoff, hasCutoff := localMidnightCutoff(days)
-
-	projectsDir := filepath.Join(baseDir, "projects")
-	if info, err := os.Stat(projectsDir); err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("no projects directory found at %s", projectsDir)
-	}
-
-	matchedSlug := resolveProjectSlug(projectsDir, projectFilter)
-	if projectFilter != "" && matchedSlug == "" {
-		return newParseResult(), nil
-	}
 
 	deduped := make(map[string]*dedupRecord)
 	projectPaths := make(map[string]string)
 	var parseErrors int
 
-	w := &dirWalker{
-		projectsDir: projectsDir,
-		matchedSlug: matchedSlug,
-		hasCutoff:   hasCutoff,
-		cutoff:      cutoff,
-		onFile: func(path, projectSlug, _ string) {
-			_, pErr, fErr := parseFile(path, cutoff, hasCutoff, projectSlug, deduped, projectPaths)
-			if fErr != nil {
-				fmt.Fprintf(os.Stderr, "Warning: could not read %s: %v\n", path, fErr)
-				return
-			}
-			parseErrors += pErr
-		},
-	}
-
-	if err := filepath.WalkDir(projectsDir, w.walk); err != nil {
+	totalFiles, err := walkProjects(baseDirs, projectFilter, cutoff, hasCutoff, func(path, projectSlug, _ string) {
+		_, pErr, fErr := parseFile(path, cutoff, hasCutoff, projectSlug, deduped, projectPaths)
+		if fErr != nil {
+			fmt.Fprintf(os.Stderr, "Warning: could not read %s: %v\n", path, fErr)
+			return
+		}
+		parseErrors += pErr
+	})
+	if err != nil {
 		return nil, err
 	}
 
 	result := newParseResult()
 	result.ProjectPaths = projectPaths
-	result.TotalFiles = w.totalFiles
+	result.TotalFiles = totalFiles
 	result.TotalRecords = len(deduped)
 	result.ParseErrors = parseErrors
 
@@ -262,34 +244,6 @@ func parseLogs(baseDir string, days int, projectFilter string) (*ParseResult, er
 	}
 
 	return result, nil
-}
-
-func resolveProjectSlug(projectsDir, filter string) string {
-	if filter == "" {
-		return ""
-	}
-	entries, err := os.ReadDir(projectsDir)
-	if err != nil {
-		return ""
-	}
-	lowerFilter := strings.ToLower(filter)
-	var best string
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		slug := e.Name()
-		lower := strings.ToLower(slug)
-		if lower == lowerFilter {
-			return slug
-		}
-		if strings.Contains(lower, lowerFilter) {
-			if best == "" || len(slug) < len(best) {
-				best = slug
-			}
-		}
-	}
-	return best
 }
 
 func getOrCreateBucket(m map[string]*Bucket, key string) *Bucket {

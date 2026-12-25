@@ -6,14 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
 
-func runToolUsage(baseDir string, days int, project string, topN int, jsonOutput bool) {
+func runToolUsage(baseDirs []string, days int, project string, topN int, jsonOutput bool) {
 	start := time.Now()
-	toolData, err := parseTools(baseDir, days, project)
+	toolData, err := parseTools(baseDirs, days, project)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -45,6 +44,7 @@ type ToolResult struct {
 
 type toolCollector struct {
 	seenToolUse    map[string]bool
+	seenToolResult map[string]bool
 	toolCounts     map[string]int
 	toolErrors     map[string]int
 	skillCounts    map[string]int
@@ -63,25 +63,10 @@ type toolCollector struct {
 	agentTotalTime map[string]time.Duration
 }
 
-func newToolResult() *ToolResult {
-	return &ToolResult{
-		ToolCounts:     make(map[string]int),
-		ToolErrors:     make(map[string]int),
-		SkillCounts:    make(map[string]int),
-		AgentCounts:    make(map[string]int),
-		AgentTotalTime: make(map[string]time.Duration),
-		ToolProjects:   make(map[string]map[string]bool),
-		SkillProjects:  make(map[string]map[string]bool),
-		AgentProjects:  make(map[string]map[string]bool),
-		ToolSessions:   make(map[string]bool),
-		AgentSessions:  make(map[string]bool),
-		SkillSessions:  make(map[string]bool),
-	}
-}
-
 func newToolCollector() *toolCollector {
 	return &toolCollector{
 		seenToolUse:    make(map[string]bool),
+		seenToolResult: make(map[string]bool),
 		toolCounts:     make(map[string]int),
 		toolErrors:     make(map[string]int),
 		skillCounts:    make(map[string]int),
@@ -236,10 +221,13 @@ func (col *toolCollector) processUser(rec *toolRecord) {
 		if block.Type != "tool_result" || block.ToolUseID == "" {
 			continue
 		}
+		name, known := col.toolUseNames[block.ToolUseID]
+		if !known || col.seenToolResult[block.ToolUseID] {
+			continue
+		}
+		col.seenToolResult[block.ToolUseID] = true
 		if block.IsError {
-			if name, ok := col.toolUseNames[block.ToolUseID]; ok {
-				col.toolErrors[name]++
-			}
+			col.toolErrors[name]++
 		}
 		if !recTS.IsZero() {
 			if startTS, ok := col.agentUseTS[block.ToolUseID]; ok {
@@ -335,33 +323,16 @@ func parseToolFile(path string, cutoff time.Time, hasCutoff bool, projectSlug, s
 	return parseErrs, nil
 }
 
-func parseTools(baseDir string, days int, projectFilter string) (*ToolResult, error) {
+func parseTools(baseDirs []string, days int, projectFilter string) (*ToolResult, error) {
 	cutoff, hasCutoff := localMidnightCutoff(days)
 
-	projectsDir := filepath.Join(baseDir, "projects")
-	if info, err := os.Stat(projectsDir); err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("no projects directory found at %s", projectsDir)
-	}
-
-	matchedSlug := resolveProjectSlug(projectsDir, projectFilter)
-	if projectFilter != "" && matchedSlug == "" {
-		return newToolResult(), nil
-	}
-
 	col := newToolCollector()
-	w := &dirWalker{
-		projectsDir: projectsDir,
-		matchedSlug: matchedSlug,
-		hasCutoff:   hasCutoff,
-		cutoff:      cutoff,
-		onFile: func(path, projectSlug, sessionID string) {
-			if _, fErr := parseToolFile(path, cutoff, hasCutoff, projectSlug, sessionID, col); fErr != nil {
-				fmt.Fprintf(os.Stderr, "Warning: could not read %s: %v\n", path, fErr)
-			}
-		},
-	}
-
-	if err := filepath.WalkDir(projectsDir, w.walk); err != nil {
+	totalFiles, err := walkProjects(baseDirs, projectFilter, cutoff, hasCutoff, func(path, projectSlug, sessionID string) {
+		if _, fErr := parseToolFile(path, cutoff, hasCutoff, projectSlug, sessionID, col); fErr != nil {
+			fmt.Fprintf(os.Stderr, "Warning: could not read %s: %v\n", path, fErr)
+		}
+	})
+	if err != nil {
 		return nil, err
 	}
 
@@ -378,6 +349,6 @@ func parseTools(baseDir string, days int, projectFilter string) (*ToolResult, er
 		AgentSessions:   col.agentSessions,
 		SkillSessions:   col.skillSessions,
 		AvailableSkills: col.latestSkills,
-		TotalFiles:      w.totalFiles,
+		TotalFiles:      totalFiles,
 	}, nil
 }

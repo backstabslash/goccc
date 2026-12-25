@@ -27,6 +27,7 @@ type CurrencyConfig struct {
 	WarnThreshold  float64           `json:"warn_threshold,omitempty"`
 	AlertThreshold float64           `json:"alert_threshold,omitempty"`
 	Statusline     *StatuslineConfig `json:"statusline,omitempty"`
+	BaseDirs       []string          `json:"base_dirs,omitempty"`
 }
 
 type currencyInfo struct {
@@ -162,11 +163,14 @@ func fetchExchangeRate(currency string) (float64, error) {
 // doesn't read ~/.goccc.json a second time.
 var statuslineConfig *StatuslineConfig
 
-// initConfig loads config from ~/.goccc.json: thresholds and currency.
+var configBaseDirs []string
+
+// initConfig loads config from ~/.goccc.json: thresholds, base dirs and currency.
 func initConfig(symbolFlag string, rateFlag float64) error {
 	cfgPath := configPath()
 	cfg := loadCurrencyConfig(cfgPath)
 	statuslineConfig = cfg.Statusline
+	configBaseDirs = cfg.BaseDirs
 
 	customWarn := cfg.WarnThreshold > 0
 	customAlert := cfg.AlertThreshold > 0

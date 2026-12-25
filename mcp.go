@@ -41,8 +41,7 @@ func detectMCPs(claudeDir string, transcriptPath string) []string {
 		}
 	}
 
-	claudeJSONPath := filepath.Join(filepath.Dir(claudeDir), ".claude.json")
-	cj := readClaudeJSON(claudeJSONPath)
+	cj := readClaudeJSON(claudeJSONPath(claudeDir))
 
 	for name := range cj.MCPServers {
 		allNames = append(allNames, name)
@@ -59,6 +58,24 @@ func detectMCPs(claudeDir string, transcriptPath string) []string {
 	disabled := collectDisabledMCPs(projCfg)
 
 	return deduplicateAndSort(filterDisabled(allNames, disabled))
+}
+
+// Transcripts live at <claudeDir>/projects/<slug>/<uuid>.jsonl.
+func sessionClaudeDir(transcriptPath, fallback string) string {
+	projectsDir := filepath.Dir(filepath.Dir(transcriptPath))
+	if filepath.Base(projectsDir) != "projects" {
+		return fallback
+	}
+	return filepath.Dir(projectsDir)
+}
+
+// .claude.json sits inside a CLAUDE_CONFIG_DIR, but beside the default ~/.claude.
+func claudeJSONPath(claudeDir string) string {
+	inside := filepath.Join(claudeDir, ".claude.json")
+	if _, err := os.Stat(inside); err == nil {
+		return inside
+	}
+	return filepath.Join(filepath.Dir(claudeDir), ".claude.json")
 }
 
 // findProject looks up a project config by path, normalizing slashes so that

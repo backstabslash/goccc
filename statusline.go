@@ -140,7 +140,7 @@ func formatStatuslineWithConfig(sCost, tCost float64, input *StatuslineInput, mc
 	return assembleStatusline(segments, sep, ctx)
 }
 
-func runStatusline(baseDir string) {
+func runStatusline(baseDirs []string) {
 	input, err := readStatuslineInput(os.Stdin)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goccc: %v\n", err)
@@ -149,11 +149,11 @@ func runStatusline(baseDir string) {
 
 	segments, _, _ := resolveStatuslineConfig(statuslineConfig)
 
-	costs := statuslineCosts(input, segments, baseDir)
+	costs := statuslineCosts(input, segments, baseDirs)
 
 	var mcpNames []string
 	if hasSegment(segments, "mcp") {
-		mcpNames = detectMCPs(baseDir, input.TranscriptPath)
+		mcpNames = detectMCPs(sessionClaudeDir(input.TranscriptPath, baseDirs[0]), input.TranscriptPath)
 	}
 
 	fmt.Print(formatStatuslineWithConfig(costs.SessionCost, costs.TodayCost, input, mcpNames, costs.Branch, statuslineConfig))
@@ -255,7 +255,7 @@ func formatSessionEnd(sCost, tCost float64, reqs int, dur time.Duration, models 
 	return strings.Join(parts, " · ")
 }
 
-func runSessionEnd(baseDir string) {
+func runSessionEnd(baseDirs []string) {
 	input, err := readSessionEndInput(os.Stdin)
 	if err != nil {
 		return
@@ -281,7 +281,7 @@ func runSessionEnd(baseDir string) {
 	models := sessionModels(deduped)
 
 	var tCost float64
-	if todayData, err := parseLogs(baseDir, 1, ""); err == nil {
+	if todayData, err := parseLogs(baseDirs, 1, ""); err == nil {
 		tCost = todayData.Totals().Cost
 	}
 
@@ -347,7 +347,7 @@ func saveCostSnapshot(sessionID string, s *costSnapshot) {
 	}
 }
 
-func computeCosts(input *StatuslineInput, segments []string, baseDir string) *costSnapshot {
+func computeCosts(input *StatuslineInput, segments []string, baseDirs []string) *costSnapshot {
 	s := &costSnapshot{SessionCost: input.Cost.TotalCostUSD}
 	if input.TranscriptPath != "" {
 		if deduped, err := parseSession(input.TranscriptPath); err == nil {
@@ -356,20 +356,20 @@ func computeCosts(input *StatuslineInput, segments []string, baseDir string) *co
 		}
 	}
 	if hasSegment(segments, "today_cost") {
-		if todayData, err := parseLogs(baseDir, 1, ""); err == nil {
+		if todayData, err := parseLogs(baseDirs, 1, ""); err == nil {
 			s.TodayCost = todayData.Totals().Cost
 		}
 	}
 	return s
 }
 
-func statuslineCosts(input *StatuslineInput, segments []string, baseDir string) *costSnapshot {
+func statuslineCosts(input *StatuslineInput, segments []string, baseDirs []string) *costSnapshot {
 	now := time.Now()
 	size := transcriptSize(input.TranscriptPath)
 	if s, ok := loadCostSnapshot(input.SessionID, size, now); ok {
 		return s
 	}
-	s := computeCosts(input, segments, baseDir)
+	s := computeCosts(input, segments, baseDirs)
 	s.TranscriptSize = size
 	s.At = now
 	saveCostSnapshot(input.SessionID, s)

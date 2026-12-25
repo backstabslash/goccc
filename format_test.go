@@ -324,7 +324,7 @@ func captureStdout(t *testing.T, fn func()) string {
 
 func fixtureData(t *testing.T) *ParseResult {
 	t.Helper()
-	data, err := parseLogs("testdata", 0, "")
+	data, err := parseLogs([]string{"testdata"}, 0, "")
 	if err != nil {
 		t.Fatalf("parseLogs: %v", err)
 	}

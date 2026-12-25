@@ -445,7 +445,7 @@ func TestParseTools_MultiProject(t *testing.T) {
 		makeToolUseRecord("toolu_005", "Edit", ts(0, 11)),
 	})
 
-	result, err := parseTools(base, 0, "")
+	result, err := parseTools([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +483,7 @@ func TestParseTools_ProjectFilter(t *testing.T) {
 		makeToolUseRecord("toolu_002", "Edit", ts(0, 10)),
 	})
 
-	result, err := parseTools(base, 0, "alpha")
+	result, err := parseTools([]string{base}, 0, "alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -501,7 +501,7 @@ func TestParseTools_DaysCutoff(t *testing.T) {
 		makeToolUseRecord("toolu_002", "Read", ts(0, 10)),  // today
 	})
 
-	result, err := parseTools(base, 3, "")
+	result, err := parseTools([]string{base}, 3, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,7 +515,7 @@ func TestParseTools_NoProjectMatch(t *testing.T) {
 		makeToolUseRecord("toolu_001", "Read", ts(0, 10)),
 	})
 
-	result, err := parseTools(base, 0, "nonexistent")
+	result, err := parseTools([]string{base}, 0, "nonexistent")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,7 +530,7 @@ func TestParseTools_WithSkillListing(t *testing.T) {
 		makeSkillUseRecord("toolu_001", "brainstorming", ts(0, 11)),
 	})
 
-	result, err := parseTools(base, 0, "")
+	result, err := parseTools([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -653,7 +653,7 @@ func TestParseTools_AgentsAndErrors(t *testing.T) {
 		makeToolResultRecord("toolu_002", ts(0, 11), true),
 	})
 
-	result, err := parseTools(base, 0, "")
+	result, err := parseTools([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -679,7 +679,7 @@ func TestPrintToolsJSON_TopN(t *testing.T) {
 		makeAgentUseRecord("toolu_010", "Plan", ts(0, 18)),
 	})
 
-	result, err := parseTools(base, 0, "")
+	result, err := parseTools([]string{base}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}

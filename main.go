@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime/debug"
 	"time"
 )
@@ -54,7 +53,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error: cannot determine home directory: %v\n", err)
 		os.Exit(1)
 	}
-	baseDir := flag.String("base-dir", filepath.Join(homeDir, ".claude"), "Base directory for Claude Code data")
+	baseDir := flag.String("base-dir", "", "Base directory for Claude Code data (default ~/.claude, or base_dirs in ~/.goccc.json)")
 	jsonOutput := flag.Bool("json", false, "Output as JSON")
 	noColor := flag.Bool("no-color", false, "Disable colored output")
 	showVersion := flag.Bool("version", false, "Show version")
@@ -117,12 +116,16 @@ func main() {
 
 	initPricing()
 
-	if runClaudeCodeMode(*statusline, *sessionEnd, *baseDir) {
+	baseDirs := resolveBaseDirs(*baseDir, configBaseDirs, homeDir)
+
+	if runClaudeCodeMode(*statusline, *sessionEnd, baseDirs) {
 		return
 	}
 
+	warnMissingBaseDirs(baseDirs)
+
 	if *tools {
-		runToolUsage(*baseDir, *days, *project, *topN, *jsonOutput)
+		runToolUsage(baseDirs, *days, *project, *topN, *jsonOutput)
 		return
 	}
 
@@ -139,7 +142,7 @@ func main() {
 	}
 
 	start := time.Now()
-	data, err := parseLogs(*baseDir, *days, *project)
+	data, err := parseLogs(baseDirs, *days, *project)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -182,12 +185,12 @@ func printInfo(showVersion, guide bool) bool {
 }
 
 // runClaudeCodeMode runs the statusline or session-end integration and reports whether one ran.
-func runClaudeCodeMode(statusline, sessionEnd bool, baseDir string) bool {
+func runClaudeCodeMode(statusline, sessionEnd bool, baseDirs []string) bool {
 	switch {
 	case statusline:
-		runStatusline(baseDir)
+		runStatusline(baseDirs)
 	case sessionEnd:
-		runSessionEnd(baseDir)
+		runSessionEnd(baseDirs)
 	default:
 		return false
 	}

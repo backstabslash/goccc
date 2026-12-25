@@ -24,6 +24,34 @@ type dirWalker struct {
 	totalFiles  int
 }
 
+func walkProjects(baseDirs []string, projectFilter string, cutoff time.Time, hasCutoff bool, onFile fileVisitor) (int, error) {
+	projectsDirs := existingProjectsDirs(baseDirs)
+	if len(projectsDirs) == 0 {
+		return 0, fmt.Errorf("no projects directory found in %s", strings.Join(baseDirs, ", "))
+	}
+
+	matchedSlug := resolveProjectSlug(projectsDirs, projectFilter)
+	if projectFilter != "" && matchedSlug == "" {
+		return 0, nil
+	}
+
+	var totalFiles int
+	for _, dir := range projectsDirs {
+		w := &dirWalker{
+			projectsDir: dir,
+			matchedSlug: matchedSlug,
+			hasCutoff:   hasCutoff,
+			cutoff:      cutoff,
+			onFile:      onFile,
+		}
+		if err := filepath.WalkDir(dir, w.walk); err != nil {
+			return 0, err
+		}
+		totalFiles += w.totalFiles
+	}
+	return totalFiles, nil
+}
+
 func (w *dirWalker) walk(path string, d fs.DirEntry, err error) error {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
